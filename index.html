@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>CATIS — The Mystical AI Agent</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;900&family=Raleway:ital,wght@0,300;0,400;0,600;1,300&display=swap" rel="stylesheet" />
+<style>
+  /* ── TOKENS ──────────────────────────────────────────── */
+  :root {
+    --bg: #0a0809;
+    --surface: #110d12;
+    --pink: #c96fcc;
+    --pink-bright: #e087e3;
+    --pink-dim: #7a4280;
+    --cat-body: #7a7299;
+    --white: #f0eaf2;
+    --muted: #7a6d7e;
+    --border: rgba(201,111,204,0.18);
+    --glow: 0 0 32px rgba(201,111,204,0.35);
+    --glow-sm: 0 0 12px rgba(201,111,204,0.25);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: 'Raleway', sans-serif;
+    font-weight: 300;
+    line-height: 1.7;
+    overflow-x: hidden;
+  }
+
+  /* ── NOISE OVERLAY ───────────────────────────────────── */
+  body::before {
+    content: '';
+    position: fixed; inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.04'/%3E%3C/svg%3E");
+    background-size: 200px 200px;
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  /* ── AMBIENT GLOW BLOBS ──────────────────────────────── */
+  .blob {
+    position: fixed;
+    border-radius: 50%;
+    filter: blur(120px);
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.15;
+  }
+  .blob-1 { width: 600px; height: 600px; background: var(--pink); top: -200px; left: -200px; }
+  .blob-2 { width: 500px; height: 500px; background: #6a2f80; bottom: -150px; right: -150px; }
+  .blob-3 { width: 300px; height: 300px; background: var(--pink-bright); top: 50%; left: 50%; transform: translate(-50%,-50%); }
+
+  /* ── NAVBAR ──────────────────────────────────────────── */
+  nav {
+    position: fixed; top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 1.2rem 5%;
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(24px);
+    background: rgba(10,8,9,0.6);
+  }
+
+  .nav-logo {
+    display: flex; align-items: center; gap: 10px;
+    font-family: 'Cinzel', serif;
+    font-size: 1.3rem;
+    font-weight: 900;
+    letter-spacing: 0.2em;
+    color: var(--pink-bright);
+    text-decoration: none;
+  }
+
+  /* inline SVG logo mark in nav */
+  .nav-logo-mark {
+    width: 36px; height: 36px;
+  }
+
+  .nav-links {
+    display: flex; gap: 2.4rem; list-style: none;
+  }
+  .nav-links a {
+    color: var(--muted);
+    text-decoration: none;
+    font-size: 0.78rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    transition: color 0.2s;
+  }
+  .nav-links a:hover { color: var(--pink-bright); }
+
+  .nav-cta {
+    display: flex; gap: 0.8rem; align-items: center;
+  }
+  .btn-ghost {
+    padding: 0.5rem 1.2rem;
+    border: 1px solid var(--pink-dim);
+    border-radius: 2px;
+    color: var(--pink);
+    background: transparent;
+    font-family: 'Cinzel', serif;
+    font-size: 0.72rem;
+    letter-spacing: 0.15em;
+    cursor: pointer;
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .btn-ghost:hover { border-color: var(--pink-bright); color: var(--pink-bright); background: rgba(201,111,204,0.07); }
+
+  .btn-solid {
+    padding: 0.5rem 1.4rem;
+    border: 1px solid var(--pink);
+    border-radius: 2px;
+    background: var(--pink);
+    color: #0a0809;
+    font-family: 'Cinzel', serif;
+    font-size: 0.72rem;
+    letter-spacing: 0.15em;
+    font-weight: 700;
+    cursor: pointer;
+    text-decoration: none;
+    text-transform: uppercase;
+    transition: all 0.2s;
+  }
+  .btn-solid:hover { background: var(--pink-bright); border-color: var(--pink-bright); box-shadow: var(--glow-sm); }
+
+  /* ── HERO ────────────────────────────────────────────── */
+  .hero {
+    position: relative;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    text-align: center;
+    padding: 7rem 5% 5rem;
+    overflow: hidden;
+  }
+
+  /* rotating pentagram ring behind hero logo */
+  .pentagram-ring {
+    position: absolute;
+    width: min(70vw, 600px);
+    height: min(70vw, 600px);
+    opacity: 0.07;
+    animation: spin 60s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 0.5rem;
+    padding: 0.3rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 100px;
+    font-size: 0.72rem;
+    letter-spacing: 0.12em;
+    color: var(--pink);
+    text-transform: uppercase;
+    margin-bottom: 2rem;
+    background: rgba(201,111,204,0.06);
+    animation: fadeUp 0.8s ease both;
+  }
+  .badge-dot {
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--pink-bright);
+    box-shadow: 0 0 8px var(--pink-bright);
+    animation: pulse 2s ease infinite;
+  }
+  @keyframes pulse { 0%,100%{opacity:1;transform:scale(1)} 50%{opacity:0.5;transform:scale(0.8)} }
+
+  .hero-logo-wrap {
+    position: relative;
+    width: 200px; height: 200px;
+    margin: 0 auto 2.5rem;
+    animation: fadeUp 0.9s 0.1s ease both;
+  }
+
+  .hero-logo-img {
+    width: 100%; height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 0 30px rgba(201,111,204,0.5));
+    animation: float 6s ease-in-out infinite;
+  }
+  @keyframes float { 0%,100%{transform:translateY(0)} 50%{transform:translateY(-12px)} }
+
+  .hero h1 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(2.8rem, 8vw, 6rem);
+    font-weight: 900;
+    letter-spacing: 0.25em;
+    line-height: 1;
+    background: linear-gradient(135deg, var(--pink-bright) 0%, var(--pink) 40%, #a04fa3 100%);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    margin-bottom: 1.2rem;
+    animation: fadeUp 1s 0.2s ease both;
+  }
+
+  .hero-sub {
+    font-size: clamp(0.9rem, 2.5vw, 1.15rem);
+    color: var(--muted);
+    max-width: 560px;
+    margin: 0 auto 2.8rem;
+    letter-spacing: 0.04em;
+    animation: fadeUp 1s 0.35s ease both;
+  }
+
+  .hero-actions {
+    display: flex; gap: 1rem; flex-wrap: wrap; justify-content: center;
+    animation: fadeUp 1s 0.5s ease both;
+  }
+  .btn-hero {
+    padding: 0.9rem 2.5rem;
+    font-family: 'Cinzel', serif;
+    font-size: 0.85rem;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    border-radius: 2px;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.25s;
+  }
+  .btn-hero-primary {
+    background: linear-gradient(135deg, var(--pink), #a03fa3);
+    color: #fff;
+    border: none;
+    box-shadow: 0 0 30px rgba(201,111,204,0.3);
+  }
+  .btn-hero-primary:hover { box-shadow: var(--glow); transform: translateY(-2px); }
+  .btn-hero-secondary {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .btn-hero-secondary:hover { border-color: var(--pink); color: var(--pink); }
+
+  /* scroll hint */
+  .scroll-hint {
+    position: absolute; bottom: 2rem; left: 50%; transform: translateX(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 0.5rem;
+    color: var(--pink-dim); font-size: 0.65rem; letter-spacing: 0.2em; text-transform: uppercase;
+    animation: fadeUp 1s 1s ease both;
+  }
+  .scroll-line {
+    width: 1px; height: 40px;
+    background: linear-gradient(to bottom, var(--pink-dim), transparent);
+    animation: scrollLine 2s ease infinite;
+  }
+  @keyframes scrollLine { 0%{transform:scaleY(0);transform-origin:top} 50%{transform:scaleY(1);transform-origin:top} 100%{transform:scaleY(0);transform-origin:bottom} }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(24px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── SECTION BASE ────────────────────────────────────── */
+  section { position: relative; z-index: 1; }
+
+  .section-label {
+    font-size: 0.65rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    color: var(--pink);
+    margin-bottom: 1rem;
+  }
+
+  /* ── STATS BAR ───────────────────────────────────────── */
+  .stats-bar {
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 2.5rem 5%;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 2rem;
+    text-align: center;
+    background: rgba(17,13,18,0.6);
+    backdrop-filter: blur(10px);
+  }
+  .stat-item {}
+  .stat-num {
+    font-family: 'Cinzel', serif;
+    font-size: 2.2rem;
+    font-weight: 900;
+    color: var(--pink-bright);
+    display: block;
+    letter-spacing: 0.05em;
+  }
+  .stat-label {
+    font-size: 0.7rem;
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  /* ── ABOUT ───────────────────────────────────────────── */
+  .about {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5rem;
+    align-items: center;
+    max-width: 1100px;
+    margin: 0 auto;
+    padding: 8rem 5%;
+  }
+  .about-text h2 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.8rem, 4vw, 2.8rem);
+    font-weight: 900;
+    line-height: 1.2;
+    margin-bottom: 1.5rem;
+    color: var(--white);
+  }
+  .about-text h2 span { color: var(--pink-bright); }
+  .about-text p {
+    color: var(--muted);
+    margin-bottom: 1.2rem;
+    font-size: 0.95rem;
+  }
+
+  .about-visual {
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .about-visual svg {
+    width: 100%; max-width: 340px;
+    filter: drop-shadow(0 0 40px rgba(201,111,204,0.25));
+    animation: float 7s ease-in-out infinite;
+  }
+
+  /* ── FEATURES ────────────────────────────────────────── */
+  .features-section {
+    padding: 6rem 5%;
+    max-width: 1200px;
+    margin: 0 auto;
+    text-align: center;
+  }
+  .features-section h2 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+    font-weight: 900;
+    margin-bottom: 0.8rem;
+  }
+  .features-section .intro {
+    color: var(--muted); max-width: 500px; margin: 0 auto 4rem; font-size: 0.95rem;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+    gap: 1.5rem;
+  }
+  .feature-card {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 2.5rem 2rem;
+    background: rgba(17,13,18,0.7);
+    backdrop-filter: blur(8px);
+    text-align: left;
+    transition: border-color 0.3s, box-shadow 0.3s, transform 0.3s;
+    position: relative;
+    overflow: hidden;
+  }
+  .feature-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--pink), transparent);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .feature-card:hover { border-color: var(--pink-dim); box-shadow: var(--glow-sm); transform: translateY(-4px); }
+  .feature-card:hover::before { opacity: 1; }
+
+  .feature-icon {
+    font-size: 2rem; margin-bottom: 1.2rem;
+    display: inline-block;
+  }
+  .feature-card h3 {
+    font-family: 'Cinzel', serif;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--pink-bright);
+    margin-bottom: 0.8rem;
+    letter-spacing: 0.08em;
+  }
+  .feature-card p { color: var(--muted); font-size: 0.88rem; }
+
+  /* ── TOKENOMICS ──────────────────────────────────────── */
+  .tokenomics-section {
+    padding: 6rem 5%;
+    background: rgba(17,13,18,0.5);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .tokenomics-inner {
+    max-width: 1000px; margin: 0 auto; text-align: center;
+  }
+  .tokenomics-inner h2 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+    font-weight: 900; margin-bottom: 0.8rem;
+  }
+  .tokenomics-inner .intro { color: var(--muted); margin-bottom: 3.5rem; font-size: 0.95rem; }
+
+  .token-info-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.2rem;
+    margin-bottom: 3.5rem;
+  }
+  .token-info-card {
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 1.8rem 1.2rem;
+    background: rgba(10,8,9,0.7);
+  }
+  .token-info-card .ti-label {
+    font-size: 0.65rem; letter-spacing: 0.25em; text-transform: uppercase;
+    color: var(--muted); margin-bottom: 0.6rem;
+  }
+  .token-info-card .ti-val {
+    font-family: 'Cinzel', serif;
+    font-size: 1.3rem; font-weight: 700;
+    color: var(--pink-bright);
+  }
+
+  .alloc-row {
+    display: flex; flex-direction: column; gap: 0.8rem;
+    text-align: left;
+    max-width: 600px; margin: 0 auto;
+  }
+  .alloc-item { display: flex; flex-direction: column; gap: 0.35rem; }
+  .alloc-head {
+    display: flex; justify-content: space-between;
+    font-size: 0.8rem;
+    color: var(--white); letter-spacing: 0.06em;
+  }
+  .alloc-pct { color: var(--pink); font-family: 'Cinzel', serif; }
+  .alloc-bar-bg {
+    height: 4px; background: rgba(201,111,204,0.12); border-radius: 4px; overflow: hidden;
+  }
+  .alloc-bar-fill {
+    height: 100%; border-radius: 4px;
+    background: linear-gradient(90deg, var(--pink-dim), var(--pink-bright));
+    box-shadow: 0 0 8px rgba(201,111,204,0.4);
+  }
+
+  /* ── ROADMAP ─────────────────────────────────────────── */
+  .roadmap-section {
+    padding: 6rem 5%;
+    max-width: 900px;
+    margin: 0 auto;
+  }
+  .roadmap-section h2 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(1.6rem, 3.5vw, 2.4rem);
+    font-weight: 900; margin-bottom: 0.8rem; text-align: center;
+  }
+  .roadmap-section .intro { color: var(--muted); text-align: center; margin-bottom: 3.5rem; font-size: 0.95rem; }
+
+  .timeline {
+    position: relative;
+    padding-left: 2.5rem;
+  }
+  .timeline::before {
+    content: '';
+    position: absolute; top: 0; bottom: 0; left: 0;
+    width: 1px;
+    background: linear-gradient(to bottom, var(--pink), transparent);
+  }
+  .tl-item {
+    position: relative;
+    padding-bottom: 3rem;
+  }
+  .tl-item::before {
+    content: '';
+    position: absolute; left: -2.5rem; top: 6px;
+    width: 9px; height: 9px; border-radius: 50%;
+    background: var(--pink);
+    box-shadow: 0 0 10px var(--pink);
+    transform: translateX(-4px);
+  }
+  .tl-phase {
+    font-size: 0.62rem; letter-spacing: 0.25em; text-transform: uppercase;
+    color: var(--pink); margin-bottom: 0.4rem;
+  }
+  .tl-item h3 {
+    font-family: 'Cinzel', serif;
+    font-size: 1.05rem; color: var(--white); margin-bottom: 0.6rem;
+  }
+  .tl-item ul {
+    list-style: none;
+    display: flex; flex-direction: column; gap: 0.4rem;
+  }
+  .tl-item ul li {
+    font-size: 0.88rem; color: var(--muted);
+    padding-left: 1.2em; position: relative;
+  }
+  .tl-item ul li::before { content: '✦'; position: absolute; left: 0; color: var(--pink-dim); font-size: 0.55rem; top: 5px; }
+
+  /* ── COMMUNITY / CTA ─────────────────────────────────── */
+  .cta-section {
+    padding: 7rem 5%;
+    text-align: center;
+    position: relative;
+    overflow: hidden;
+  }
+  .cta-section::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 50%, rgba(201,111,204,0.08) 0%, transparent 70%);
+  }
+  .cta-section h2 {
+    font-family: 'Cinzel', serif;
+    font-size: clamp(2rem, 5vw, 3.5rem);
+    font-weight: 900; margin-bottom: 1.2rem;
+    line-height: 1.15;
+  }
+  .cta-section h2 span { color: var(--pink-bright); }
+  .cta-section p { color: var(--muted); max-width: 480px; margin: 0 auto 3rem; }
+
+  .social-links {
+    display: flex; gap: 1.2rem; justify-content: center; flex-wrap: wrap;
+    margin-bottom: 3rem;
+  }
+  .social-link {
+    display: flex; align-items: center; gap: 0.7rem;
+    padding: 0.9rem 2rem;
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    color: var(--white);
+    text-decoration: none;
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+    transition: all 0.25s;
+    background: rgba(17,13,18,0.6);
+    backdrop-filter: blur(8px);
+  }
+  .social-link:hover { border-color: var(--pink); color: var(--pink-bright); box-shadow: var(--glow-sm); transform: translateY(-3px); }
+  .social-link svg { width: 18px; height: 18px; }
+
+  /* ── FOOTER ──────────────────────────────────────────── */
+  footer {
+    border-top: 1px solid var(--border);
+    padding: 3rem 5%;
+    display: flex; flex-wrap: wrap; gap: 1.5rem;
+    align-items: center; justify-content: space-between;
+    color: var(--muted); font-size: 0.75rem; letter-spacing: 0.08em;
+  }
+  .footer-logo {
+    font-family: 'Cinzel', serif;
+    font-size: 0.9rem; letter-spacing: 0.25em;
+    color: var(--pink);
+    display: flex; align-items: center; gap: 8px;
+  }
+  footer nav { display: flex; gap: 2rem; }
+  footer nav a { color: var(--muted); text-decoration: none; transition: color 0.2s; }
+  footer nav a:hover { color: var(--pink); }
+
+  /* ── RESPONSIVE ──────────────────────────────────────── */
+  @media (max-width: 768px) {
+    .about { grid-template-columns: 1fr; gap: 3rem; text-align: center; }
+    .about-visual { order: -1; }
+    .nav-links { display: none; }
+    .timeline { padding-left: 1.8rem; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ambient blobs -->
+<div class="blob blob-1"></div>
+<div class="blob blob-2"></div>
+<div class="blob blob-3"></div>
+
+<!-- ── NAVBAR ────────────────────────────────────── -->
+<nav>
+  <a href="#" class="nav-logo">
+    <!-- tiny pentacat icon -->
+    <svg class="nav-logo-mark" viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <circle cx="50" cy="50" r="48" stroke="#c96fcc" stroke-width="2"/>
+      <!-- star -->
+      <polygon points="50,8 61,37 92,37 68,57 77,86 50,67 23,86 32,57 8,37 39,37" stroke="#c96fcc" stroke-width="1.5" fill="none"/>
+      <!-- cat head -->
+      <circle cx="50" cy="50" r="20" fill="#7a7299"/>
+      <polygon points="38,34 43,44 33,44" fill="#9590b8"/>
+      <polygon points="62,34 57,44 67,44" fill="#9590b8"/>
+      <circle cx="44" cy="50" r="5" fill="white"/>
+      <circle cx="56" cy="50" r="5" fill="white"/>
+      <circle cx="44" cy="51" r="3" fill="#1a1520"/>
+      <circle cx="56" cy="51" r="3" fill="#1a1520"/>
+    </svg>
+    CATIS
+  </a>
+
+  <ul class="nav-links">
+    <li><a href="#about">About</a></li>
+    <li><a href="#features">Features</a></li>
+    <li><a href="#tokenomics">Tokenomics</a></li>
+    <li><a href="#roadmap">Roadmap</a></li>
+    <li><a href="#community">Community</a></li>
+  </ul>
+
+  <div class="nav-cta">
+    <a href="https://x.com/catiz4ai" target="_blank" class="btn-ghost">𝕏 Follow</a>
+    <a href="https://t.me/catiz4ai" target="_blank" class="btn-solid">Join Telegram</a>
+  </div>
+</nav>
+
+<!-- ── HERO ──────────────────────────────────────── -->
+<section class="hero">
+  <!-- big rotating pentagram bg -->
+  <svg class="pentagram-ring" viewBox="0 0 500 500" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <circle cx="250" cy="250" r="248" stroke="#c96fcc" stroke-width="2"/>
+    <polygon points="250,20 310,185 480,185 345,285 395,455 250,355 105,455 155,285 20,185 190,185" stroke="#c96fcc" stroke-width="2" fill="none"/>
+  </svg>
+
+  <div class="hero-badge">
+    <span class="badge-dot"></span>
+    Now Live on Solana
+  </div>
+
+  <!-- Logo from uploaded image rendered as <img> -->
+  <div class="hero-logo-wrap">
+    <img src="IMG_20260503_173413_387.jpg" alt="CATIS Logo" class="hero-logo-img" />
+  </div>
+
+  <h1>CATIS</h1>
+  <p class="hero-sub">
+    The mystical AI agent prowling the on-chain shadows — blending arcane intelligence with the precision of a thousand-year-old feline.
+  </p>
+
+  <div class="hero-actions">
+    <a href="https://t.me/catiz4ai" target="_blank" class="btn-hero btn-hero-primary">Join the Coven</a>
+    <a href="#about" class="btn-hero btn-hero-secondary">Learn More</a>
+  </div>
+
+  <div class="scroll-hint">
+    <div class="scroll-line"></div>
+    Scroll
+  </div>
+</section>
+
+<!-- ── STATS BAR ──────────────────────────────────── -->
+<div class="stats-bar">
+  <div class="stat-item">
+    <span class="stat-num">∞</span>
+    <span class="stat-label">On-Chain Spells</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">9</span>
+    <span class="stat-label">Lives Remaining</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">666M</span>
+    <span class="stat-label">Total Supply</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">0%</span>
+    <span class="stat-label">Tax</span>
+  </div>
+  <div class="stat-item">
+    <span class="stat-num">100%</span>
+    <span class="stat-label">Community Owned</span>
+  </div>
+</div>
+
+<!-- ── ABOUT ──────────────────────────────────────── -->
+<section id="about" style="padding: 2rem 0;">
+  <div class="about">
+    <div class="about-text">
+      <p class="section-label">◆ The Legend</p>
+      <h2>An Ancient Spirit,<br /><span>Reborn On-Chain</span></h2>
+      <p>
+        CATIS is not merely a token — it is an autonomous AI entity that navigates the decentralized cosmos with the cunning of a primordial cat and the intelligence of a next-generation agent.
+      </p>
+      <p>
+        Summoned through arcane smart contract rituals, CATIS watches every wallet, every block, every shadow. Its occult sigil — a pentagram crowned with cat ears — marks its dominion over the memecoin dimension.
+      </p>
+      <p>
+        Join the coven. Become the ritual.
+      </p>
+      <div style="margin-top: 2rem; display: flex; gap: 1rem; flex-wrap: wrap;">
+        <a href="https://t.me/catiz4ai" target="_blank" class="btn-solid" style="font-family:'Cinzel',serif; font-size:0.78rem; letter-spacing:0.12em; padding:0.7rem 1.6rem;">Telegram</a>
+        <a href="https://x.com/catiz4ai" target="_blank" class="btn-ghost" style="font-family:'Cinzel',serif; font-size:0.78rem; letter-spacing:0.12em; padding:0.7rem 1.6rem;">𝕏 Twitter</a>
+      </div>
+    </div>
+
+    <div class="about-visual">
+      <!-- decorative pentagram + cat illustration -->
+      <svg viewBox="0 0 400 400" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- outer ring -->
+        <circle cx="200" cy="200" r="180" stroke="#c96fcc" stroke-width="1.5" stroke-dasharray="4 6"/>
+        <!-- star -->
+        <polygon points="200,40 240,155 360,155 266,225 298,342 200,270 102,342 134,225 40,155 160,155"
+          stroke="#c96fcc" stroke-width="1.5" fill="none" stroke-linejoin="round"/>
+        <!-- side runes -->
+        <text x="25" y="210" fill="#c96fcc" font-size="20" opacity="0.7">♱</text>
+        <text x="348" y="210" fill="#c96fcc" font-size="20" opacity="0.7">♱</text>
+        <!-- cat head -->
+        <circle cx="200" cy="196" r="72" fill="#7a7299"/>
+        <!-- ears -->
+        <polygon points="162,138 175,165 148,165" fill="#9590b8"/>
+        <polygon points="238,138 225,165 252,165" fill="#9590b8"/>
+        <!-- eyes -->
+        <circle cx="180" cy="196" r="18" fill="white"/>
+        <circle cx="220" cy="196" r="18" fill="white"/>
+        <circle cx="180" cy="198" r="11" fill="#1a1520"/>
+        <circle cx="220" cy="198" r="11" fill="#1a1520"/>
+        <circle cx="177" cy="195" r="3" fill="white"/>
+        <circle cx="217" cy="195" r="3" fill="white"/>
+        <!-- mark on forehead -->
+        <text x="194" y="183" fill="#c96fcc" font-size="13" opacity="0.8">✦</text>
+        <!-- snout -->
+        <polygon points="200,218 196,228 204,228" fill="#c96fcc" opacity="0.7"/>
+        <!-- whisker dots -->
+        <circle cx="172" cy="222" r="2" fill="#c96fcc" opacity="0.5"/>
+        <circle cx="228" cy="222" r="2" fill="#c96fcc" opacity="0.5"/>
+        <!-- fangs -->
+        <rect x="193" y="228" width="4" height="9" rx="2" fill="#e0daf2" opacity="0.8"/>
+        <rect x="203" y="228" width="4" height="9" rx="2" fill="#e0daf2" opacity="0.8"/>
+        <!-- ornament bottom -->
+        <path d="M160 285 Q180 300 200 290 Q220 300 240 285" stroke="#c96fcc" stroke-width="1.5" fill="none" opacity="0.6"/>
+        <circle cx="200" cy="310" r="5" fill="#c96fcc" opacity="0.5"/>
+      </svg>
+    </div>
+  </div>
+</section>
+
+<!-- ── FEATURES ───────────────────────────────────── -->
+<section id="features" style="border-top: 1px solid var(--border);">
+  <div class="features-section">
+    <p class="section-label">◆ Abilities</p>
+    <h2>What CATIS Can Do</h2>
+    <p class="intro">Nine lives, infinite strategies. CATIS brings AI-powered capabilities to the on-chain realm.</p>
+
+    <div class="features-grid">
+      <div class="feature-card">
+        <span class="feature-icon">🔮</span>
+        <h3>On-Chain Oracle</h3>
+        <p>CATIS monitors blockchain data in real time, providing market signals decoded through arcane pattern recognition that no human eye can see.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">🌙</span>
+        <h3>Shadow Liquidity Routing</h3>
+        <p>Autonomous liquidity optimization, slipping through pools unseen — maximizing returns while minimizing slippage across every DEX dimension.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">✦</span>
+        <h3>Sigil-Based Governance</h3>
+        <p>Holders summon votes through mystical on-chain rituals. Every CATIS token is a rune in the grand spell of decentralized governance.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">🐈</span>
+        <h3>AI Agent Integration</h3>
+        <p>CATIS connects to next-gen AI agent frameworks, autonomously executing strategies, bridging chains, and calling APIs from the shadows.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">⛧</span>
+        <h3>Zero Tax Covenant</h3>
+        <p>No buy tax, no sell tax. The ancient pact of CATIS demands fair trading for all — a sacred promise sealed in immutable code.</p>
+      </div>
+      <div class="feature-card">
+        <span class="feature-icon">🌑</span>
+        <h3>Stealth Launch Protocol</h3>
+        <p>Fair launch. No presale. No insider allocation. CATIS emerged from the void with no advantages handed to any single entity — pure community magic.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── TOKENOMICS ─────────────────────────────────── -->
+<section id="tokenomics">
+  <div class="tokenomics-section">
+    <div class="tokenomics-inner">
+      <p class="section-label">◆ The Covenant</p>
+      <h2>Tokenomics</h2>
+      <p class="intro">Every rune in the CATIS sigil has meaning. The supply is finite. The mission is eternal.</p>
+
+      <div class="token-info-grid">
+        <div class="token-info-card">
+          <div class="ti-label">Token Name</div>
+          <div class="ti-val">CATIS</div>
+        </div>
+        <div class="token-info-card">
+          <div class="ti-label">Network</div>
+          <div class="ti-val">Solana</div>
+        </div>
+        <div class="token-info-card">
+          <div class="ti-label">Total Supply</div>
+          <div class="ti-val">666,000,000</div>
+        </div>
+        <div class="token-info-card">
+          <div class="ti-label">Buy / Sell Tax</div>
+          <div class="ti-val">0% / 0%</div>
+        </div>
+      </div>
+
+      <div class="alloc-row">
+        <div class="alloc-item">
+          <div class="alloc-head"><span>Community &amp; Liquidity</span><span class="alloc-pct">60%</span></div>
+          <div class="alloc-bar-bg"><div class="alloc-bar-fill" style="width:60%"></div></div>
+        </div>
+        <div class="alloc-item">
+          <div class="alloc-head"><span>Ecosystem &amp; Rewards</span><span class="alloc-pct">20%</span></div>
+          <div class="alloc-bar-bg"><div class="alloc-bar-fill" style="width:20%"></div></div>
+        </div>
+        <div class="alloc-item">
+          <div class="alloc-head"><span>Marketing &amp; Partnerships</span><span class="alloc-pct">12%</span></div>
+          <div class="alloc-bar-bg"><div class="alloc-bar-fill" style="width:12%"></div></div>
+        </div>
+        <div class="alloc-item">
+          <div class="alloc-head"><span>Team (Locked 12 months)</span><span class="alloc-pct">8%</span></div>
+          <div class="alloc-bar-bg"><div class="alloc-bar-fill" style="width:8%"></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── ROADMAP ────────────────────────────────────── -->
+<section id="roadmap">
+  <div class="roadmap-section">
+    <p class="section-label" style="text-align:center;">◆ The Prophecy</p>
+    <h2>Roadmap</h2>
+    <p class="intro">Four phases. One destiny. CATIS does not rush — a cat always lands on its feet.</p>
+
+    <div class="timeline">
+      <div class="tl-item">
+        <div class="tl-phase">Phase I — The Summoning</div>
+        <h3>Genesis</h3>
+        <ul>
+          <li>Token deployment on Solana</li>
+          <li>Website &amp; brand launch</li>
+          <li>Community channels live (X &amp; Telegram)</li>
+          <li>First 1,000 holders ritual</li>
+        </ul>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-phase">Phase II — The Awakening</div>
+        <h3>Growth</h3>
+        <ul>
+          <li>DEX listing &amp; liquidity lock</li>
+          <li>CoinGecko &amp; CoinMarketCap listing</li>
+          <li>AI agent v1 prototype release</li>
+          <li>10,000 holders milestone</li>
+          <li>Strategic partnerships &amp; collab announcements</li>
+        </ul>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-phase">Phase III — The Dominion</div>
+        <h3>Utility Expansion</h3>
+        <ul>
+          <li>CATIS AI agent full deployment</li>
+          <li>On-chain oracle dashboard launch</li>
+          <li>Governance portal (sigil voting)</li>
+          <li>CEX listing negotiations</li>
+        </ul>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-phase">Phase IV — The Eternal</div>
+        <h3>Ascension</h3>
+        <ul>
+          <li>Cross-chain bridge (EVM integration)</li>
+          <li>CATIS DAO fully on-chain</li>
+          <li>Agent marketplace for AI strategies</li>
+          <li>100,000 holders — global dominion achieved</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ── COMMUNITY / CTA ────────────────────────────── -->
+<section id="community">
+  <div class="cta-section">
+    <p class="section-label">◆ Join the Coven</p>
+    <h2>The Circle <span>Awaits</span></h2>
+    <p>Every great ritual requires a coven. Step into the sigil, hold the token, and become part of the CATIS legend.</p>
+
+    <div class="social-links">
+      <a href="https://x.com/catiz4ai" target="_blank" class="social-link">
+        <!-- X / Twitter icon -->
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-4.714-6.231-5.401 6.231H2.742l7.737-8.835L1.254 2.25H8.08l4.253 5.622 5.91-5.622Zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>
+        Follow on X
+      </a>
+      <a href="https://t.me/catiz4ai" target="_blank" class="social-link">
+        <!-- Telegram icon -->
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11.944 0A12 12 0 0 0 0 12a12 12 0 0 0 12 12 12 12 0 0 0 12-12A12 12 0 0 0 12 0a12 12 0 0 0-.056 0zm4.962 7.224c.1-.002.321.023.465.14a.506.506 0 0 1 .171.325c.016.093.036.306.02.472-.18 1.898-.962 6.502-1.36 8.627-.168.9-.499 1.201-.82 1.23-.696.065-1.225-.46-1.9-.902-1.056-.693-1.653-1.124-2.678-1.8-1.185-.78-.417-1.21.258-1.91.177-.184 3.247-2.977 3.307-3.23.007-.032.014-.15-.056-.212s-.174-.041-.249-.024c-.106.024-1.793 1.14-5.061 3.345-.48.33-.913.49-1.302.48-.428-.008-1.252-.241-1.865-.44-.752-.245-1.349-.374-1.297-.789.027-.216.325-.437.893-.663 3.498-1.524 5.83-2.529 6.998-3.014 3.332-1.386 4.025-1.627 4.476-1.635z"/></svg>
+        Join Telegram
+      </a>
+    </div>
+
+    <a href="https://t.me/catiz4ai" target="_blank" class="btn-hero btn-hero-primary" style="font-size:0.9rem; padding:1.1rem 3rem; box-shadow: 0 0 40px rgba(201,111,204,0.3);">
+      Enter the Ritual ✦
+    </a>
+  </div>
+</section>
+
+<!-- ── FOOTER ─────────────────────────────────────── -->
+<footer>
+  <div class="footer-logo">
+    <svg width="20" height="20" viewBox="0 0 100 100" fill="none">
+      <circle cx="50" cy="50" r="48" stroke="#c96fcc" stroke-width="2"/>
+      <polygon points="50,8 61,37 92,37 68,57 77,86 50,67 23,86 32,57 8,37 39,37" stroke="#c96fcc" stroke-width="1.5" fill="none"/>
+      <circle cx="50" cy="50" r="20" fill="#7a7299"/>
+    </svg>
+    CATIS © 2025
+  </div>
+
+  <nav>
+    <a href="https://x.com/catiz4ai" target="_blank">X (Twitter)</a>
+    <a href="https://t.me/catiz4ai" target="_blank">Telegram</a>
+    <a href="#tokenomics">Tokenomics</a>
+    <a href="#roadmap">Roadmap</a>
+  </nav>
+
+  <span style="color: var(--muted); font-size: 0.7rem;">
+    Not financial advice. DYOR. Meow.
+  </span>
+</footer>
+
+<script>
+  // ── Intersection Observer: fade-in on scroll ──
+  const els = document.querySelectorAll('.feature-card, .tl-item, .token-info-card, .alloc-item, .stat-item');
+  const obs = new IntersectionObserver((entries) => {
+    entries.forEach(e => {
+      if (e.isIntersecting) {
+        e.target.style.opacity = '1';
+        e.target.style.transform = 'translateY(0)';
+      }
+    });
+  }, { threshold: 0.1 });
+
+  els.forEach(el => {
+    el.style.opacity = '0';
+    el.style.transform = 'translateY(20px)';
+    el.style.transition = 'opacity 0.6s ease, transform 0.6s ease';
+    obs.observe(el);
+  });
+
+  // ── Stagger feature cards ──
+  document.querySelectorAll('.feature-card').forEach((el, i) => {
+    el.style.transitionDelay = `${i * 0.08}s`;
+  });
+</script>
+</body>
+</html>
